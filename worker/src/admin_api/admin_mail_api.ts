@@ -1,6 +1,8 @@
 import { Context } from "hono";
 import { handleMailListQuery } from "../common";
 import { resolveRawEmailRow } from "../gzip";
+import { storeRawMail } from "../email/storage";
+import { normalizeAddressDomain } from "../utils";
 
 export default {
     getMails: async (c: Context<HonoCustomType>) => {
@@ -41,5 +43,30 @@ export default {
         return c.json({
             success: success
         })
+    },
+    importMail: async (c: Context<HonoCustomType>) => {
+        let body: { source?: string; address?: string; message_id?: string | null; raw?: string };
+        try {
+            body = await c.req.json();
+        } catch {
+            return c.json({ success: false, error: "Invalid JSON" }, 400);
+        }
+        const address = normalizeAddressDomain(String(body.address || "").trim());
+        const source = String(body.source || "external@import").trim();
+        const raw = String(body.raw || "");
+        const messageId = body.message_id ? String(body.message_id).trim() : null;
+        if (!address || !raw) {
+            return c.json({ success: false, error: "address and raw are required" }, 400);
+        }
+        if (messageId) {
+            const existing = await c.env.DB.prepare(
+                `SELECT id FROM raw_mails WHERE address = ? AND message_id = ? LIMIT 1`
+            ).bind(address, messageId).first<{ id: number }>();
+            if (existing) {
+                return c.json({ success: true, deduplicated: true, id: existing.id });
+            }
+        }
+        const { success } = await storeRawMail(c.env, source, address, messageId, raw);
+        return c.json({ success });
     }
 }
