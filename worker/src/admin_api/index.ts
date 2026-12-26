@@ -36,6 +36,7 @@ api.get('/admin/mails', admin_mail_api.getMails)
 api.get('/admin/mails_unknow', admin_mail_api.getUnknowMails)
 api.get('/admin/mails/:id', admin_mail_api.getMail)
 api.delete('/admin/mails/:id', admin_mail_api.deleteMail)
+api.post('/admin/import_mail', admin_mail_api.importMail)
 
 // address sender
 api.get('/admin/address_sender', address_sender_api.list)
